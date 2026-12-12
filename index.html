@@ -3,54 +3,80 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Кто шпион</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#171b2e;color:#eef;font:16px system-ui,sans-serif}
-#app{max-width:720px;margin:auto;padding:12px}h1,h2{margin:8px 0;text-align:center}
-input,button{font:inherit;border-radius:10px;border:0;padding:11px}
-input{width:100%;margin:5px 0}button{background:#6c63ff;color:#fff;margin:4px 2px}
-button.w{width:100%}button.g{background:#3a4160}button.on{outline:3px solid #ffd54a}
-.card{background:#242a45;border-radius:14px;padding:10px;margin:8px 0;text-align:center}
-canvas{background:#fff;border-radius:10px;width:100%;touch-action:none;display:block}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;color:#f4f2ff;font:16px system-ui,sans-serif;background:radial-gradient(circle at 15% 0,#4b2a8a,transparent 55%),radial-gradient(circle at 100% 100%,#0e5f7a,transparent 55%),#12122a;background-attachment:fixed}
+#app{max-width:720px;margin:auto;padding:14px;animation:in .3s}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+h1,h2{margin:10px 0;text-align:center}
+.hero{text-align:center;padding:14px 0 4px}.logo{font-size:72px;animation:bob 3s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px) rotate(-5deg)}}
+.hero h1{font-size:40px;font-weight:900;background:linear-gradient(90deg,#ffd54a,#ff6fae,#8f7bff);-webkit-background-clip:text;color:transparent}
+.hero p{margin:0 0 10px;opacity:.75}
+input,button{font:inherit;border:0;border-radius:14px;padding:12px 16px}
+input{width:100%;margin:6px 0;background:#ffffff14;color:#fff;border:2px solid #ffffff22;text-align:center;outline:0}
+input:focus{border-color:#8f7bff}#code{font-size:28px;letter-spacing:12px;font-weight:700}
+button{margin:4px 3px;color:#fff;font-weight:700;background:linear-gradient(135deg,#7b5cff,#b04bd8);box-shadow:0 4px 0 #00000055;cursor:pointer}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #00000055}
+button.w{width:100%;margin-left:0;margin-right:0}button.g{background:#ffffff1f}
+button.alt{background:linear-gradient(135deg,#ff8a3d,#ff4f81)}
+button.on{outline:3px solid #ffd54a}
+.card{background:#ffffff10;border:1px solid #ffffff1f;border-radius:20px;padding:14px;margin:10px 0;text-align:center;box-shadow:0 10px 30px #0003}
+.or{opacity:.55;font-size:13px;margin:10px 0 2px}
+.code{font-size:52px;font-weight:900;letter-spacing:10px;color:#ffd54a}
+.pl{display:flex;align-items:center;gap:10px;padding:7px 0;text-align:left}.pl span{flex:1}
+.pl i{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800}
+canvas{background:#fff;border-radius:16px;width:100%;touch-action:none;display:block;box-shadow:0 8px 24px #0006}
 #pad{max-width:min(100%,60vh);margin:auto}
-.tools{display:flex;flex-wrap:wrap;justify-content:center;align-items:center}
-.col{width:36px;height:36px;border-radius:50%;padding:0;border:2px solid #fff}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#chat{max-height:110px;overflow:auto;text-align:left;font-size:14px}
-small{opacity:.7}
+.tools{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;margin-top:6px}
+.col{width:40px;height:40px;border-radius:50%;padding:0;border:3px solid #fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid .card{margin:0;padding:8px}
+#chat{max-height:180px;min-height:40px;overflow:auto;text-align:left;font-size:14px;margin-bottom:6px}
+#send{display:flex;gap:6px;align-items:center}#msg{flex:1;min-width:0;text-align:left}#send button{margin:0}
+#t{color:#ffd54a}
 </style></head><body><div id="app"></div>
 <script>
-// Можно вписать сюда адрес своей базы, чтобы друзьям не вводить его вручную
+// Адрес базы Firebase
 const DEFAULT_DB = "https://shpion-890a8-default-rtdb.europe-west1.firebasedatabase.app";
 
-// Фигуры на поле 100x100: c x y r | e x y rx ry | p x y x y ...
+// Темы и слова: 10 x 50
 const CATS = [
- {hint:"Растение", words:{
-  "Кактус":"p40 90 40 20 60 20 60 90;p40 55 25 55 25 35;p60 65 76 65 76 45;p30 90 70 90",
-  "Ромашка":"c50 35 9;e50 16 6 11;e50 54 6 11;e31 35 11 6;e69 35 11 6;p50 65 50 92",
-  "Ёлка":"p50 8 25 40 40 40 18 70 82 70 60 40 75 40 50 8;p44 70 44 90 56 90 56 70",
-  "Гриб":"p15 50 30 22 50 15 70 22 85 50 15 50;p40 50 37 88 63 88 60 50",
-  "Пальма":"p48 92 55 35;p55 35 25 25 12 40;p55 35 40 10 22 8;p55 35 75 12 92 20;p55 35 82 35 90 52",
-  "Тюльпан":"p30 20 30 45 40 55 60 55 70 45 70 20 58 34 50 18 42 34 30 20;p50 55 50 92;p50 80 30 65"}},
- {hint:"Инструмент", words:{
-  "Молоток":"p20 20 70 20 70 38 20 38 20 20;p40 38 40 90 52 90 52 38",
-  "Пила":"p10 40 70 30 70 55 62 48 54 58 46 50 38 62 30 53 22 66 10 40;e80 43 11 16",
-  "Ножницы":"c28 75 13;c72 75 13;p36 65 70 12;p64 65 30 12",
-  "Отвёртка":"e50 25 13 20;p46 45 46 82 50 90 54 82 54 45",
-  "Топор":"p45 92 45 15 55 15 55 92 45 92;p55 18 80 8 86 45 55 38",
-  "Лопата":"p38 8 62 8;p50 8 50 60;p34 60 66 60 66 82 50 94 34 82 34 60"}},
- {hint:"Транспорт", words:{
-  "Велосипед":"c25 68 18;c75 68 18;p25 68 42 40 66 40 50 68 25 68;p50 68 42 40;p75 68 64 30 56 30;p36 40 48 40",
-  "Машина":"p10 70 10 52 28 50 38 32 68 32 80 50 92 54 92 70 10 70;c28 72 10;c72 72 10",
-  "Самолёт":"e50 50 40 9;p45 42 30 12 62 42;p45 58 30 88 62 58;p12 46 6 30 24 42",
-  "Корабль":"p8 62 92 62 76 85 22 85 8 62;p50 62 50 12 80 52 50 52",
-  "Ракета":"p40 75 40 30 50 8 60 30 60 75 40 75;c50 38 6;p40 60 25 85 40 75;p60 60 75 85 60 75;p44 78 50 95 56 78",
-  "Воздушный шар":"e50 35 28 30;p28 52 44 76;p72 52 56 76;p42 76 58 76 56 90 44 90 42 76"}},
- {hint:"Вещь из дома", words:{
-  "Чайник":"p25 40 25 78 70 78 70 40 25 40;p70 50 90 35;p32 40 35 22 60 22 63 40;e47 36 12 4",
-  "Лампа":"p30 45 40 18 62 18 72 45 30 45;p51 45 51 85;e51 88 20 5",
-  "Часы":"c50 50 38;p50 50 50 22;p50 50 68 60;p50 14 50 20;p50 80 50 86",
-  "Стул":"p30 10 30 92;p30 55 72 55 72 92;p30 12 40 12 40 55",
-  "Зонт":"p10 48 25 24 50 14 75 24 90 48 10 48;p50 48 50 82 44 90 38 84",
-  "Кружка":"p25 30 28 82 66 82 70 30 25 30;e78 52 11 14;p40 22 44 10;p55 22 59 10"}}];
+ ["Растение","Кактус,Ромашка,Ёлка,Гриб,Пальма,Тюльпан,Берёза,Дуб,Клён,Ива,Сосна,Яблоня,Вишня,Бамбук,Лотос,Роза,Подсолнух,Одуванчик,Крапива,Лопух,Папоротник,Мох,Камыш,Клевер,Ландыш,Лилия,Орхидея,Фиалка,Мак,Василёк,Колокольчик,Алоэ,Плющ,Лаванда,Сирень,Малина,Рябина,Каштан,Секвойя,Баобаб,Пшеница,Кукуруза,Горох,Тростник,Омела,Мухоловка,Тополь,Липа,Осина,Ель голубая"],
+ ["Инструмент","Молоток,Пила,Ножницы,Отвёртка,Топор,Лопата,Дрель,Гаечный ключ,Плоскогубцы,Рубанок,Стамеска,Напильник,Шуруповёрт,Болгарка,Бензопила,Лобзик,Паяльник,Рулетка,Линейка,Уровень,Кувалда,Кирка,Грабли,Вилы,Мотыга,Секатор,Лейка,Тачка,Стремянка,Кисть,Валик,Шпатель,Мастерок,Наждачка,Тиски,Наковальня,Насос,Домкрат,Степлер,Циркуль,Скальпель,Пинцет,Лупа,Микроскоп,Фонарик,Гвоздодёр,Коса,Серп,Нож,Отбойный молоток"],
+ ["Транспорт","Велосипед,Машина,Самолёт,Корабль,Ракета,Воздушный шар,Автобус,Трамвай,Троллейбус,Метро,Поезд,Электричка,Грузовик,Фура,Такси,Мотоцикл,Мопед,Самокат,Скейтборд,Ролики,Сани,Санки,Снегоход,Трактор,Комбайн,Экскаватор,Бульдозер,Подъёмный кран,Пожарная машина,Скорая помощь,Полицейская машина,Танк,Вертолёт,Дирижабль,Планер,Парашют,Дельтаплан,Подводная лодка,Яхта,Паром,Катер,Лодка,Каноэ,Плот,Гондола,Карета,Телега,Рикша,Фуникулёр,Эскалатор"],
+ ["Вещь из дома","Чайник,Лампа,Часы,Стул,Зонт,Кружка,Стол,Диван,Кровать,Шкаф,Кресло,Полка,Зеркало,Ковёр,Штора,Подушка,Одеяло,Телевизор,Холодильник,Плита,Микроволновка,Пылесос,Утюг,Стиральная машина,Фен,Тарелка,Ложка,Вилка,Кастрюля,Сковородка,Стакан,Бутылка,Ваза,Свеча,Будильник,Телефон,Компьютер,Клавиатура,Наушники,Пульт,Розетка,Лампочка,Ключ,Замок,Мыло,Зубная щётка,Расчёска,Полотенце,Веник,Ведро"],
+ ["Животное","Кошка,Собака,Корова,Лошадь,Свинья,Овца,Коза,Кролик,Мышь,Хомяк,Ёж,Белка,Лиса,Волк,Медведь,Заяц,Лось,Олень,Лев,Тигр,Леопард,Слон,Жираф,Зебра,Носорог,Бегемот,Обезьяна,Горилла,Панда,Коала,Кенгуру,Верблюд,Крокодил,Черепаха,Змея,Лягушка,Акула,Кит,Дельфин,Осьминог,Пингвин,Сова,Орёл,Попугай,Фламинго,Павлин,Пчела,Бабочка,Паук,Улитка"],
+ ["Еда","Хлеб,Булочка,Пицца,Бургер,Хот-дог,Суп,Борщ,Пельмени,Блины,Оладьи,Каша,Омлет,Яичница,Сыр,Колбаса,Сосиска,Котлета,Шашлык,Макароны,Суши,Салат,Бутерброд,Торт,Пирожное,Пирог,Печенье,Пряник,Бублик,Пончик,Вафли,Мороженое,Шоколад,Конфета,Леденец,Мёд,Варенье,Яблоко,Банан,Апельсин,Арбуз,Дыня,Виноград,Клубника,Ананас,Лимон,Морковь,Картошка,Помидор,Огурец,Попкорн"],
+ ["Спорт","Футбол,Баскетбол,Волейбол,Хоккей,Теннис,Настольный теннис,Бадминтон,Гольф,Бейсбол,Регби,Гандбол,Бокс,Борьба,Карате,Дзюдо,Фехтование,Стрельба из лука,Плавание,Прыжки в воду,Водное поло,Сёрфинг,Гребля,Парусный спорт,Дайвинг,Лыжи,Сноуборд,Фигурное катание,Биатлон,Бобслей,Кёрлинг,Бег,Марафон,Прыжки в высоту,Метание копья,Штанга,Гимнастика,Батут,Скалолазание,Велогонка,Автогонки,Конный спорт,Шахматы,Шашки,Бильярд,Боулинг,Дартс,Паркур,Йога,Армрестлинг,Перетягивание каната"],
+ ["Одежда и аксессуары","Футболка,Рубашка,Свитер,Толстовка,Куртка,Пальто,Шуба,Плащ,Жилет,Пиджак,Платье,Юбка,Брюки,Джинсы,Шорты,Пижама,Халат,Купальник,Плавки,Носки,Колготки,Кроссовки,Ботинки,Сапоги,Туфли,Сандалии,Тапочки,Валенки,Ласты,Шапка,Кепка,Шляпа,Корона,Шлем,Шарф,Перчатки,Варежки,Галстук,Бабочка на шею,Ремень,Очки,Маска,Часы наручные,Кольцо,Серьги,Бусы,Браслет,Сумка,Рюкзак,Чемодан"],
+ ["Место","Школа,Больница,Аптека,Магазин,Рынок,Банк,Почта,Библиотека,Музей,Театр,Кинотеатр,Цирк,Зоопарк,Аквапарк,Парк,Стадион,Бассейн,Спортзал,Ресторан,Кафе,Пекарня,Парикмахерская,Отель,Вокзал,Аэропорт,Порт,Заправка,Гараж,Парковка,Завод,Ферма,Замок на горе,Дворец,Церковь,Мечеть,Пирамида,Маяк,Мельница,Мост,Тоннель,Фонтан,Детская площадка,Пляж,Кемпинг,Тюрьма,Пожарная часть,Космическая станция,Шахта,Небоскрёб,Иглу"],
+ ["Природа и космос","Солнце,Луна,Звезда,Комета,Метеорит,Планета Сатурн,Земля,Марс,Галактика,Чёрная дыра,Затмение,Радуга,Облако,Туча,Дождь,Снег,Снежинка,Град,Молния,Гроза,Туман,Ветер,Торнадо,Ураган,Гора,Вулкан,Пещера,Каньон,Пустыня,Оазис,Лес,Джунгли,Болото,Река,Озеро,Море,Океан,Остров,Водопад,Волна,Айсберг,Ледник,Гейзер,Лавина,Землетрясение,Цунами,Костёр,Роса,Закат,Северное сияние"]
+].map(([hint,s])=>({hint,words:s.split(",")}));
+// Что боты умеют рисовать. Фигуры на поле 100x100: c x y r | e x y rx ry | p x y x y ...
+const SHAPES = {
+ "Кактус":"p40 90 40 20 60 20 60 90;p40 55 25 55 25 35;p60 65 76 65 76 45;p30 90 70 90",
+ "Ромашка":"c50 35 9;e50 16 6 11;e50 54 6 11;e31 35 11 6;e69 35 11 6;p50 65 50 92",
+ "Ёлка":"p50 8 25 40 40 40 18 70 82 70 60 40 75 40 50 8;p44 70 44 90 56 90 56 70",
+ "Гриб":"p15 50 30 22 50 15 70 22 85 50 15 50;p40 50 37 88 63 88 60 50",
+ "Пальма":"p48 92 55 35;p55 35 25 25 12 40;p55 35 40 10 22 8;p55 35 75 12 92 20;p55 35 82 35 90 52",
+ "Тюльпан":"p30 20 30 45 40 55 60 55 70 45 70 20 58 34 50 18 42 34 30 20;p50 55 50 92;p50 80 30 65",
+ "Молоток":"p20 20 70 20 70 38 20 38 20 20;p40 38 40 90 52 90 52 38",
+ "Пила":"p10 40 70 30 70 55 62 48 54 58 46 50 38 62 30 53 22 66 10 40;e80 43 11 16",
+ "Ножницы":"c28 75 13;c72 75 13;p36 65 70 12;p64 65 30 12",
+ "Отвёртка":"e50 25 13 20;p46 45 46 82 50 90 54 82 54 45",
+ "Топор":"p45 92 45 15 55 15 55 92 45 92;p55 18 80 8 86 45 55 38",
+ "Лопата":"p38 8 62 8;p50 8 50 60;p34 60 66 60 66 82 50 94 34 82 34 60",
+ "Велосипед":"c25 68 18;c75 68 18;p25 68 42 40 66 40 50 68 25 68;p50 68 42 40;p75 68 64 30 56 30;p36 40 48 40",
+ "Машина":"p10 70 10 52 28 50 38 32 68 32 80 50 92 54 92 70 10 70;c28 72 10;c72 72 10",
+ "Самолёт":"e50 50 40 9;p45 42 30 12 62 42;p45 58 30 88 62 58;p12 46 6 30 24 42",
+ "Корабль":"p8 62 92 62 76 85 22 85 8 62;p50 62 50 12 80 52 50 52",
+ "Ракета":"p40 75 40 30 50 8 60 30 60 75 40 75;c50 38 6;p40 60 25 85 40 75;p60 60 75 85 60 75;p44 78 50 95 56 78",
+ "Воздушный шар":"e50 35 28 30;p28 52 44 76;p72 52 56 76;p42 76 58 76 56 90 44 90 42 76",
+ "Чайник":"p25 40 25 78 70 78 70 40 25 40;p70 50 90 35;p32 40 35 22 60 22 63 40;e47 36 12 4",
+ "Лампа":"p30 45 40 18 62 18 72 45 30 45;p51 45 51 85;e51 88 20 5",
+ "Часы":"c50 50 38;p50 50 50 22;p50 50 68 60;p50 14 50 20;p50 80 50 86",
+ "Стул":"p30 10 30 92;p30 55 72 55 72 92;p30 12 40 12 40 55",
+ "Зонт":"p10 48 25 24 50 14 75 24 90 48 10 48;p50 48 50 82 44 90 38 84",
+ "Кружка":"p25 30 28 82 66 82 70 30 25 30;e78 52 11 14;p40 22 44 10;p55 22 59 10"};
 const PALETTE=["#111111","#e53935","#fb8c00","#fdd835","#43a047","#1e88e5","#8e24aa","#8d6e63"];
 const PHRASES=["Что-то странно 🤔","Я точно не шпион","Подозрительный рисунок!","Отличный рисунок","Слишком расплывчато"];
 const BOTS=["Бот Боря","Бот Аня","Бот Гоша","Бот Лиза","Бот Макс","Бот Соня","Бот Тим"];
@@ -103,14 +129,14 @@ function fbNet(db,code,ready,fail){
 function menu(){
   if(net) net.close(); botTimers.forEach(clearTimeout);
   net=null;S=null;tree={};seen={};screenKey="menu";
-  app.innerHTML=`<h1>🕵️ Кто шпион?</h1>
-  <input id="name" placeholder="Твоё имя" maxlength="14" value="${esc(load("name"))}">
-  <button class="w" id="solo">🤖 Играть с ботами</button>
-  <div class="card"><b>Игра с друзьями</b>
-  <input id="db" placeholder="Адрес базы Firebase (https://…)" value="${esc(load("db")||DEFAULT_DB)}">
-  <button class="w" id="create">Создать комнату</button>
-  <input id="code" placeholder="Код комнаты" inputmode="numeric" maxlength="4">
-  <button class="w g" id="join">Войти по коду</button></div>`;
+  app.innerHTML=`<div class="hero"><div class="logo">🕵️</div><h1>Кто шпион?</h1><p>Рисуй так, чтобы свои поняли, а шпион нет</p></div>
+  <div class="card"><input id="name" placeholder="Твоё имя" maxlength="14" value="${esc(load("name"))}"></div>
+  <div class="card"><b>👥 Игра с друзьями</b>
+  <button class="w" id="create">✨ Создать комнату</button>
+  <div class="or">или войди по коду</div>
+  <input id="code" placeholder="0000" inputmode="numeric" maxlength="4">
+  <button class="w g" id="join">Войти</button></div>
+  <button class="w alt" id="solo">🤖 Играть с ботами</button>`;
   $("#solo").onclick=()=>{
     nameCache=myName();isHost=true;room="БОТЫ";net=localNet();enter();
     for(let i=0;i<3;i++) addBot(i);
@@ -121,12 +147,11 @@ function menu(){
 const myName=()=>{const n=($("#name").value.trim()||"Игрок");save("name",n);return n};
 let nameCache="";
 function online(create){
-  const db=$("#db").value.trim().replace(/\/+$/,"");
+  const db=DEFAULT_DB;
   const code=create?String(1000+Math.random()*9000|0):$("#code").value.trim();
-  if(!/^https:\/\/.+\.(firebaseio\.com|firebasedatabase\.app)$/.test(db)) return alert("Вставь адрес базы Firebase");
   if(!/^\d{4}$/.test(code)) return alert("Введи 4 цифры кода");
   if(net) net.close();
-  nameCache=myName();save("db",db);isHost=create;room=code;tree={};
+  nameCache=myName();isHost=create;room=code;tree={};
   net=fbNet(db,code,()=>{
     if(create) return net.put("",null).then(enter);
     if(!tree.players){menu();return alert("Такой комнаты нет")}
@@ -150,8 +175,12 @@ const later=(f,ms)=>botTimers.push(setTimeout(f,ms));
 function startRound(){
   const P=players(); if(P.length<3) return alert("Нужно минимум 3 игрока");
   botTimers.forEach(clearTimeout);botTimers=[];
-  const cat=Math.random()*CATS.length|0;
-  S={round:(S?S.round:0)+1,phase:"draw",cat,word:rnd(Object.keys(CATS[cat].words)),
+  const solo=P.filter(p=>!p.bot).length<2;
+  const pool=CATS.flatMap((c,i)=>c.words.filter(w=>!solo||SHAPES[w]).map(w=>[i,w]));
+  const used=S&&S.used||[];
+  const free=pool.filter(x=>!used.includes(x[1]));
+  const [cat,word]=rnd(free.length?free:pool);
+  S={round:(S?S.round:0)+1,phase:"draw",cat,word,used:[...used,word].slice(-100),
      spy:rnd(P).id,order:shuffle(P.map(p=>p.id)),i:0,votes:{},time:30};
   net.put("gallery",null);net.put("live",null);
   push();startTurn();
@@ -187,7 +216,7 @@ function countVotes(){
   S.caught=spyN>0&&Object.entries(n).every(([id,c])=>id===S.spy||c<spyN);
   if(!S.caught) return finish(false);
   S.phase="guess";
-  S.options=shuffle(Object.keys(CATS[S.cat].words));
+  S.options=shuffle([S.word,...shuffle(CATS[S.cat].words.filter(w=>w!==S.word&&(SHAPES[S.word]?SHAPES[w]:true))).slice(0,7)]);
   push();
   if((tree.players[S.spy]||{}).bot) later(()=>finish(true,rnd(S.options)),2500);
 }
@@ -225,10 +254,16 @@ function shapeStrokes(def,spy){
     return {c,w:6,p:out};
   });
 }
+function doodle(){
+  const n=()=>25+Math.random()*50|0;
+  return `c ${n()} ${n()} ${8+Math.random()*14|0};p ${n()} ${n()} ${n()} ${n()} ${n()} ${n()};e ${n()} ${n()} 16 9`.replace(/([cpe]) /g,"$1");
+}
 function botDraw(id,turn){
-  const words=CATS[S.cat].words, spy=id===S.spy;
-  const word=spy?rnd(Object.keys(words).filter(w=>w!==S.word)):S.word;
-  const all=shapeStrokes(words[word],spy), total=all.reduce((a,s)=>a+s.p.length,0);
+  const spy=id===S.spy;
+  const near=CATS[S.cat].words.filter(w=>SHAPES[w]&&w!==S.word);
+  // если слово бот рисовать не умеет, он рисует неопределённые каракули
+  const def=!spy&&SHAPES[S.word]?SHAPES[S.word]:SHAPES[S.word]&&near.length?SHAPES[rnd(near)]:doodle();
+  const all=shapeStrokes(def,spy), total=all.reduce((a,s)=>a+s.p.length,0);
   let shown=0;
   const step=()=>{
     shown+=8;let left=shown;const s=[];
@@ -274,15 +309,27 @@ function roleCard(){
    ?`<div class="card">🕵️ <b>Ты шпион!</b><br>Подсказка: ${CATS[S.cat].hint}</div>`
    :`<div class="card">Слово: <b>${S.word}</b></div>`;
 }
-const chatBox=()=>`<div class="card"><div id="chat"></div>${PHRASES.map((p,i)=>`<button class="g say" data-i="${i}">${p}</button>`).join("")}</div>`;
+const chatBox=()=>`<div class="card"><b>💬 Чат</b><div id="chat"></div><form id="send"><input id="msg" placeholder="Написать сообщение…" maxlength="120" autocomplete="off" enterkeyhint="send"><button>➤</button></form></div>`;
+let draft="";
+function setupChat(focus){
+  const f=$("#send"); if(!f) return;
+  const m=$("#msg"); m.value=draft; m.oninput=()=>draft=m.value;
+  if(focus) m.focus({preventScroll:true});
+  f.onsubmit=e=>{
+    e.preventDefault();
+    const t=m.value.trim(); if(!t) return;
+    say(myId,t); m.value=draft=""; m.focus({preventScroll:true});
+  };
+}
 const exitBtn=`<button class="w g" id="exit">Выйти в меню</button>`;
 
 function build(){
   const ph=S?S.phase:"lobby";
+  const typing=document.activeElement&&document.activeElement.id==="msg";
   if(ph==="lobby"){
-    app.innerHTML=`<h2>Комната ${room}</h2><div class="card" id="list"></div>`+(isHost
+    app.innerHTML=`<div class="card">Код комнаты<div class="code">${room}</div></div><div class="card" id="list"></div>`+(isHost
      ?`<button class="w g" id="bot">+ Бот</button><button class="w" id="start">Начать раунд</button>`
-     :`<div class="card">Ждём, пока создатель начнёт…</div>`)+exitBtn;
+     :`<div class="card">Ждём, пока создатель начнёт…</div>`)+chatBox()+exitBtn;
     if(isHost){
       $("#bot").onclick=()=>{
         const i=BOTS.findIndex((_,i)=>!tree.players["bot"+i]);
@@ -325,7 +372,7 @@ function build(){
     <div class="card" id="list"></div>`+(isHost?`<button class="w" id="start">Следующий раунд</button>`:"")+chatBox()+exitBtn;
     if(isHost) $("#start").onclick=startRound;
   }
-  document.querySelectorAll(".say").forEach(b=>b.onclick=()=>say(myId,PHRASES[b.dataset.i]));
+  setupChat(typing);
   $("#exit").onclick=()=>{
     screenKey="menu";
     if(!isHost) net.put("players/"+myId,null);
@@ -334,7 +381,7 @@ function build(){
   };
 }
 function update(){
-  if($("#list")) $("#list").innerHTML=players().map(p=>`<div>${esc(p.name)} — ${p.score} очк.</div>`).join("");
+  if($("#list")) $("#list").innerHTML=players().map((p,i)=>`<div class="pl"><i style="background:hsl(${i*67} 70% 55%)">${p.bot?"🤖":esc([...p.name][0])}</i><span>${esc(p.name)}</span><b>${p.score} ⭐</b></div>`).join("");
   if($("#chat")){
     $("#chat").innerHTML=Object.keys(tree.chat||{}).sort().slice(-20).map(k=>{const m=tree.chat[k];return `<div><b>${pname(m.id)}:</b> ${esc(m.text)}</div>`}).join("");
     $("#chat").scrollTop=1e6;
