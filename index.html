@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Кто шпион</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#171b2e;color:#eef;font:16px system-ui,sans-serif}
+#app{max-width:720px;margin:auto;padding:12px}h1,h2{margin:8px 0;text-align:center}
+input,button{font:inherit;border-radius:10px;border:0;padding:11px}
+input{width:100%;margin:5px 0}button{background:#6c63ff;color:#fff;margin:4px 2px}
+button.w{width:100%}button.g{background:#3a4160}button.on{outline:3px solid #ffd54a}
+.card{background:#242a45;border-radius:14px;padding:10px;margin:8px 0;text-align:center}
+canvas{background:#fff;border-radius:10px;width:100%;touch-action:none;display:block}
+#pad{max-width:min(100%,60vh);margin:auto}
+.tools{display:flex;flex-wrap:wrap;justify-content:center;align-items:center}
+.col{width:36px;height:36px;border-radius:50%;padding:0;border:2px solid #fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#chat{max-height:110px;overflow:auto;text-align:left;font-size:14px}
+small{opacity:.7}
+</style></head><body><div id="app"></div>
+<script>
+// Можно вписать сюда адрес своей базы, чтобы друзьям не вводить его вручную
+const DEFAULT_DB = "https://shpion-890a8-default-rtdb.europe-west1.firebasedatabase.app";
+
+// Фигуры на поле 100x100: c x y r | e x y rx ry | p x y x y ...
+const CATS = [
+ {hint:"Растение", words:{
+  "Кактус":"p40 90 40 20 60 20 60 90;p40 55 25 55 25 35;p60 65 76 65 76 45;p30 90 70 90",
+  "Ромашка":"c50 35 9;e50 16 6 11;e50 54 6 11;e31 35 11 6;e69 35 11 6;p50 65 50 92",
+  "Ёлка":"p50 8 25 40 40 40 18 70 82 70 60 40 75 40 50 8;p44 70 44 90 56 90 56 70",
+  "Гриб":"p15 50 30 22 50 15 70 22 85 50 15 50;p40 50 37 88 63 88 60 50",
+  "Пальма":"p48 92 55 35;p55 35 25 25 12 40;p55 35 40 10 22 8;p55 35 75 12 92 20;p55 35 82 35 90 52",
+  "Тюльпан":"p30 20 30 45 40 55 60 55 70 45 70 20 58 34 50 18 42 34 30 20;p50 55 50 92;p50 80 30 65"}},
+ {hint:"Инструмент", words:{
+  "Молоток":"p20 20 70 20 70 38 20 38 20 20;p40 38 40 90 52 90 52 38",
+  "Пила":"p10 40 70 30 70 55 62 48 54 58 46 50 38 62 30 53 22 66 10 40;e80 43 11 16",
+  "Ножницы":"c28 75 13;c72 75 13;p36 65 70 12;p64 65 30 12",
+  "Отвёртка":"e50 25 13 20;p46 45 46 82 50 90 54 82 54 45",
+  "Топор":"p45 92 45 15 55 15 55 92 45 92;p55 18 80 8 86 45 55 38",
+  "Лопата":"p38 8 62 8;p50 8 50 60;p34 60 66 60 66 82 50 94 34 82 34 60"}},
+ {hint:"Транспорт", words:{
+  "Велосипед":"c25 68 18;c75 68 18;p25 68 42 40 66 40 50 68 25 68;p50 68 42 40;p75 68 64 30 56 30;p36 40 48 40",
+  "Машина":"p10 70 10 52 28 50 38 32 68 32 80 50 92 54 92 70 10 70;c28 72 10;c72 72 10",
+  "Самолёт":"e50 50 40 9;p45 42 30 12 62 42;p45 58 30 88 62 58;p12 46 6 30 24 42",
+  "Корабль":"p8 62 92 62 76 85 22 85 8 62;p50 62 50 12 80 52 50 52",
+  "Ракета":"p40 75 40 30 50 8 60 30 60 75 40 75;c50 38 6;p40 60 25 85 40 75;p60 60 75 85 60 75;p44 78 50 95 56 78",
+  "Воздушный шар":"e50 35 28 30;p28 52 44 76;p72 52 56 76;p42 76 58 76 56 90 44 90 42 76"}},
+ {hint:"Вещь из дома", words:{
+  "Чайник":"p25 40 25 78 70 78 70 40 25 40;p70 50 90 35;p32 40 35 22 60 22 63 40;e47 36 12 4",
+  "Лампа":"p30 45 40 18 62 18 72 45 30 45;p51 45 51 85;e51 88 20 5",
+  "Часы":"c50 50 38;p50 50 50 22;p50 50 68 60;p50 14 50 20;p50 80 50 86",
+  "Стул":"p30 10 30 92;p30 55 72 55 72 92;p30 12 40 12 40 55",
+  "Зонт":"p10 48 25 24 50 14 75 24 90 48 10 48;p50 48 50 82 44 90 38 84",
+  "Кружка":"p25 30 28 82 66 82 70 30 25 30;e78 52 11 14;p40 22 44 10;p55 22 59 10"}}];
+const PALETTE=["#111111","#e53935","#fb8c00","#fdd835","#43a047","#1e88e5","#8e24aa","#8d6e63"];
+const PHRASES=["Что-то странно 🤔","Я точно не шпион","Подозрительный рисунок!","Отличный рисунок","Слишком расплывчато"];
+const BOTS=["Бот Боря","Бот Аня","Бот Гоша","Бот Лиза","Бот Макс","Бот Соня","Бот Тим"];
+
+const $=s=>document.querySelector(s), app=$("#app");
+const rnd=a=>a[Math.random()*a.length|0];
+const shuffle=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v[1]);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const load=k=>{try{return localStorage.getItem(k)||""}catch(e){return ""}};
+const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const myId="p"+Math.random().toString(36).slice(2,9);
+
+let net,isHost,room,tree={},S=null,screenKey="",seen={},myStrokes=[],color=PALETTE[0],width=6,endAt=0,botTimers=[],liveT=0,myVote="";
+
+// ---------- связь ----------
+function setPath(obj,path,val){
+  const k=path.split("/").filter(Boolean);
+  if(!k.length) return val||{};
+  let o=obj;
+  k.slice(0,-1).forEach(x=>o=o[x]=o[x]||{});
+  if(val===null) delete o[k[k.length-1]]; else o[k[k.length-1]]=val;
+  return obj;
+}
+function localNet(){
+  let n=0;
+  const put=(p,v)=>{tree=setPath(tree,p,v);setTimeout(onData,0)};
+  return {put,post:(p,v)=>put(p+"/m"+String(++n).padStart(6,"0"),v),close(){}};
+}
+function fbNet(db,code,ready,fail){
+  const url=p=>db+"/rooms/"+code+(p?"/"+p:"")+".json";
+  let queue={}, es=new EventSource(url(""));
+  const handle=(e,patch)=>{
+    const m=JSON.parse(e.data);
+    if(patch) for(const k in m.data) tree=setPath(tree,m.path+"/"+k,m.data[k]);
+    else tree=setPath(tree,m.path,m.data);
+    if(ready){const r=ready;ready=null;r()}
+    onData();
+  };
+  es.addEventListener("put",e=>handle(e,false));
+  es.addEventListener("patch",e=>handle(e,true));
+  es.onerror=()=>{if(ready){es.close();fail()}};
+  const send=(method,p,v)=>fetch(url(p),{method,body:JSON.stringify(v)})
+    .then(r=>{if(!r.ok) throw r.status}).catch(e=>alert("Ошибка связи: "+e+". Проверь интернет и правила базы."));
+  // записи в один путь идут строго по очереди
+  const chain=(m,p,v)=>queue[p]=(queue[p]||Promise.resolve()).then(()=>send(m,p,v));
+  return {put:(p,v)=>chain("PUT",p,v),post:(p,v)=>chain("POST",p,v),close:()=>es.close()};
+}
+
+// ---------- меню ----------
+function menu(){
+  if(net) net.close(); botTimers.forEach(clearTimeout);
+  net=null;S=null;tree={};seen={};screenKey="menu";
+  app.innerHTML=`<h1>🕵️ Кто шпион?</h1>
+  <input id="name" placeholder="Твоё имя" maxlength="14" value="${esc(load("name"))}">
+  <button class="w" id="solo">🤖 Играть с ботами</button>
+  <div class="card"><b>Игра с друзьями</b>
+  <input id="db" placeholder="Адрес базы Firebase (https://…)" value="${esc(load("db")||DEFAULT_DB)}">
+  <button class="w" id="create">Создать комнату</button>
+  <input id="code" placeholder="Код комнаты" inputmode="numeric" maxlength="4">
+  <button class="w g" id="join">Войти по коду</button></div>`;
+  $("#solo").onclick=()=>{
+    nameCache=myName();isHost=true;room="БОТЫ";net=localNet();enter();
+    for(let i=0;i<3;i++) addBot(i);
+  };
+  $("#create").onclick=()=>online(true);
+  $("#join").onclick=()=>online(false);
+}
+const myName=()=>{const n=($("#name").value.trim()||"Игрок");save("name",n);return n};
+let nameCache="";
+function online(create){
+  const db=$("#db").value.trim().replace(/\/+$/,"");
+  const code=create?String(1000+Math.random()*9000|0):$("#code").value.trim();
+  if(!/^https:\/\/.+\.(firebaseio\.com|firebasedatabase\.app)$/.test(db)) return alert("Вставь адрес базы Firebase");
+  if(!/^\d{4}$/.test(code)) return alert("Введи 4 цифры кода");
+  if(net) net.close();
+  nameCache=myName();save("db",db);isHost=create;room=code;tree={};
+  net=fbNet(db,code,()=>{
+    if(create) return net.put("",null).then(enter);
+    if(!tree.players){menu();return alert("Такой комнаты нет")}
+    if(Object.keys(tree.players).length>=8){menu();return alert("Комната полна")}
+    enter();
+  },()=>{menu();alert("Не удалось подключиться к базе")});
+}
+function enter(){
+  net.put("players/"+myId,{name:nameCache,score:0,order:Date.now()});
+}
+function addBot(i){
+  net.put("players/bot"+i,{name:BOTS[i],score:0,order:Date.now()+i+1,bot:true});
+}
+
+// ---------- ведущий ----------
+const players=()=>Object.entries(tree.players||{}).filter(([,p])=>p.name).map(([id,p])=>({id,...p})).sort((a,b)=>a.order-b.order);
+const pname=id=>esc(((tree.players||{})[id]||{}).name||"?");
+const push=()=>net.put("state",JSON.stringify(S));
+const later=(f,ms)=>botTimers.push(setTimeout(f,ms));
+
+function startRound(){
+  const P=players(); if(P.length<3) return alert("Нужно минимум 3 игрока");
+  botTimers.forEach(clearTimeout);botTimers=[];
+  const cat=Math.random()*CATS.length|0;
+  S={round:(S?S.round:0)+1,phase:"draw",cat,word:rnd(Object.keys(CATS[cat].words)),
+     spy:rnd(P).id,order:shuffle(P.map(p=>p.id)),i:0,votes:{},time:30};
+  net.put("gallery",null);net.put("live",null);
+  push();startTurn();
+}
+function startTurn(){
+  const turn=S.round*100+S.i, id=S.order[S.i];
+  if(((tree.players||{})[id]||{}).bot) botDraw(id,turn);
+  later(()=>endTurn(turn),(S.time+3)*1000);
+}
+function endTurn(turn,strokes){
+  if(!S||S.phase!=="draw"||S.round*100+S.i!==turn) return;
+  botTimers.forEach(clearTimeout);botTimers=[];
+  if(!strokes){const L=tree.live&&JSON.parse(tree.live);strokes=L&&L.turn===turn?L.s:[]}
+  net.put("gallery/t"+S.i,JSON.stringify({id:S.order[S.i],s:strokes}));
+  if(++S.i<S.order.length){push();startTurn()}
+  else{
+    S.phase="vote";push();
+    S.order.filter(id=>(tree.players[id]||{}).bot).forEach((id,n)=>later(()=>{
+      const others=S.order.filter(x=>x!==id);
+      vote(id,id!==S.spy&&Math.random()<.4?S.spy:rnd(others));
+    },1500+n*900));
+  }
+}
+function vote(from,to){
+  if(!S||S.phase!=="vote"||!S.order.includes(from)) return;
+  S.votes[from]=to;
+  if(Object.keys(S.votes).length>=S.order.length) countVotes(); else push();
+}
+function countVotes(){
+  const n={};Object.values(S.votes).forEach(v=>n[v]=(n[v]||0)+1);
+  const spyN=n[S.spy]||0;
+  // пойман, только если у шпиона строго больше всех голосов
+  S.caught=spyN>0&&Object.entries(n).every(([id,c])=>id===S.spy||c<spyN);
+  if(!S.caught) return finish(false);
+  S.phase="guess";
+  S.options=shuffle(Object.keys(CATS[S.cat].words));
+  push();
+  if((tree.players[S.spy]||{}).bot) later(()=>finish(true,rnd(S.options)),2500);
+}
+function finish(caught,guess){
+  if(S.phase==="result") return;
+  S.phase="result";S.guess=guess||"";
+  const add={};
+  if(!caught) add[S.spy]=3;
+  else{
+    S.order.filter(id=>id!==S.spy).forEach(id=>{
+      add[id]=(S.votes[id]===S.spy?1:0)+(guess===S.word?0:1);
+    });
+    if(guess===S.word) add[S.spy]=2;
+  }
+  players().forEach(p=>{if(add[p.id]) net.put("players/"+p.id+"/score",p.score+add[p.id])});
+  push();
+}
+
+// ---------- боты ----------
+function shapeStrokes(def,spy){
+  let parts=def.split(";").map(part=>{
+    const t=part[0], n=part.slice(1).trim().split(" ").map(Number);
+    if(t==="p") return n;
+    const [x,y,rx,ry=rx]=n, pts=[];
+    for(let a=0;a<=20;a++) pts.push(x+rx*Math.cos(a/20*6.283),y+ry*Math.sin(a/20*6.283));
+    return pts;
+  });
+  if(spy) parts=parts.slice(0,Math.max(1,Math.ceil(parts.length*.6)));
+  const c=rnd(PALETTE.filter(x=>x!=="#fdd835"));
+  return parts.map(p=>{
+    const out=[];
+    for(let i=0;i+3<p.length;i+=2) for(let k=0;k<=6;k++)
+      out.push(Math.round((p[i]+(p[i+2]-p[i])*k/6+Math.random()*2-1)*6),
+               Math.round((p[i+1]+(p[i+3]-p[i+1])*k/6+Math.random()*2-1)*6));
+    return {c,w:6,p:out};
+  });
+}
+function botDraw(id,turn){
+  const words=CATS[S.cat].words, spy=id===S.spy;
+  const word=spy?rnd(Object.keys(words).filter(w=>w!==S.word)):S.word;
+  const all=shapeStrokes(words[word],spy), total=all.reduce((a,s)=>a+s.p.length,0);
+  let shown=0;
+  const step=()=>{
+    shown+=8;let left=shown;const s=[];
+    for(const st of all){if(left<=0)break;s.push({...st,p:st.p.slice(0,left)});left-=st.p.length}
+    net.put("live",JSON.stringify({turn,s}));
+    if(shown<total) later(step,250);
+    else later(()=>{
+      if(Math.random()<.5) say(id,rnd(PHRASES));
+      endTurn(turn,all);
+    },1200);
+  };
+  later(step,600);
+}
+const say=(id,text)=>net.post("chat",{id,text});
+
+// ---------- приём данных ----------
+function onData(){
+  if(!net) return;
+  if(!isHost && tree.state) S=JSON.parse(tree.state);
+  if(isHost) for(const [k,a] of Object.entries(tree.inbox||{})){
+    if(seen[k]) continue; seen[k]=1;
+    if(a.type==="done"&&S&&a.id===S.order[S.i]) endTurn(a.turn,JSON.parse(a.s));
+    if(a.type==="vote") vote(a.id,a.to);
+    if(a.type==="guess"&&S&&S.phase==="guess"&&a.id===S.spy) finish(true,a.word);
+  }
+  render();
+}
+const action=a=>net.post("inbox",{id:myId,...a});
+
+// ---------- экран ----------
+function render(){
+  if(!tree.players||!tree.players[myId]){
+    if(!isHost&&screenKey!=="menu"){menu();alert("Комната закрыта")}
+    return;
+  }
+  const key=S?S.phase+":"+S.round+":"+(S.phase==="draw"?S.i:""):"lobby";
+  if(key!==screenKey){screenKey=key;build()}
+  update();
+}
+function roleCard(){
+  if(!S.order.includes(myId)) return `<div class="card">Ты зритель до следующего раунда</div>`;
+  return S.spy===myId
+   ?`<div class="card">🕵️ <b>Ты шпион!</b><br>Подсказка: ${CATS[S.cat].hint}</div>`
+   :`<div class="card">Слово: <b>${S.word}</b></div>`;
+}
+const chatBox=()=>`<div class="card"><div id="chat"></div>${PHRASES.map((p,i)=>`<button class="g say" data-i="${i}">${p}</button>`).join("")}</div>`;
+const exitBtn=`<button class="w g" id="exit">Выйти в меню</button>`;
+
+function build(){
+  const ph=S?S.phase:"lobby";
+  if(ph==="lobby"){
+    app.innerHTML=`<h2>Комната ${room}</h2><div class="card" id="list"></div>`+(isHost
+     ?`<button class="w g" id="bot">+ Бот</button><button class="w" id="start">Начать раунд</button>`
+     :`<div class="card">Ждём, пока создатель начнёт…</div>`)+exitBtn;
+    if(isHost){
+      $("#bot").onclick=()=>{
+        const i=BOTS.findIndex((_,i)=>!tree.players["bot"+i]);
+        if(players().length<8&&i>=0) addBot(i);
+      };
+      $("#start").onclick=startRound;
+    }
+  }
+  if(ph==="draw"){
+    const id=S.order[S.i], mine=id===myId;
+    myStrokes=[];endAt=Date.now()+S.time*1000;
+    app.innerHTML=roleCard()+`<h2>${mine?"Рисуй!":"Рисует "+pname(id)} <span id="t"></span></h2>
+    <div id="pad"><canvas id="cv" width="600" height="600"></canvas></div>`+(mine?`<div class="tools">
+    ${PALETTE.map(c=>`<button class="col" data-c="${c}" style="background:${c}"></button>`).join("")}</div>
+    <div class="tools"><button class="g wd" data-w="3">Тонко</button><button class="g wd" data-w="6">Средне</button><button class="g wd" data-w="14">Толсто</button>
+    <button class="g" id="er">Ластик</button><button class="g" id="undo">↶</button><button class="g" id="clr">Очистить</button><button id="done">Готово ✓</button></div>`:"")+chatBox()+exitBtn;
+    if(mine) setupDrawing(S.round*100+S.i);
+  }
+  if(ph==="vote"){
+    myVote="";
+    app.innerHTML=roleCard()+`<h2>Кто шпион?</h2><div class="grid">${S.order.map((id,i)=>`<div class="card"><canvas id="g${i}" width="600" height="600"></canvas>
+    <b>${pname(id)}</b><br>${id!==myId&&S.order.includes(myId)?`<button class="vote" data-id="${id}">Это шпион</button>`:""}</div>`).join("")}</div>
+    <div class="card" id="vc"></div>`+(isHost?`<button class="w g" id="count">Подвести итог сейчас</button>`:"")+chatBox()+exitBtn;
+    document.querySelectorAll(".vote").forEach(b=>b.onclick=()=>{
+      document.querySelectorAll(".vote").forEach(x=>x.classList.remove("on"));
+      b.classList.add("on");myVote=b.dataset.id;action({type:"vote",to:myVote});
+    });
+    if(isHost) $("#count").onclick=()=>{if(S.phase==="vote") countVotes()};
+  }
+  if(ph==="guess"){
+    app.innerHTML=`<h2>Шпион пойман: ${pname(S.spy)}</h2>`+(S.spy===myId
+     ?`<div class="card">Последний шанс! Какое было слово?<br>${S.options.map(w=>`<button class="guess">${w}</button>`).join("")}</div>`
+     :`<div class="card">Шпион угадывает слово…</div>`)+(isHost?`<button class="w g" id="skip">Пропустить</button>`:"")+chatBox()+exitBtn;
+    document.querySelectorAll(".guess").forEach(b=>b.onclick=()=>action({type:"guess",word:b.textContent}));
+    if(isHost) $("#skip").onclick=()=>finish(true,"");
+  }
+  if(ph==="result"){
+    app.innerHTML=`<h2>${!S.caught?"Шпион ушёл! 😎":S.guess===S.word?"Пойман, но угадал слово!":"Мирные победили! 🎉"}</h2>
+    <div class="card">Шпионом был <b>${pname(S.spy)}</b><br>Слово: <b>${S.word}</b>${S.guess?"<br>Ответ шпиона: "+esc(S.guess):""}</div>
+    <div class="card" id="list"></div>`+(isHost?`<button class="w" id="start">Следующий раунд</button>`:"")+chatBox()+exitBtn;
+    if(isHost) $("#start").onclick=startRound;
+  }
+  document.querySelectorAll(".say").forEach(b=>b.onclick=()=>say(myId,PHRASES[b.dataset.i]));
+  $("#exit").onclick=()=>{
+    screenKey="menu";
+    if(!isHost) net.put("players/"+myId,null);
+    else net.put("",null);
+    menu();
+  };
+}
+function update(){
+  if($("#list")) $("#list").innerHTML=players().map(p=>`<div>${esc(p.name)} — ${p.score} очк.</div>`).join("");
+  if($("#chat")){
+    $("#chat").innerHTML=Object.keys(tree.chat||{}).sort().slice(-20).map(k=>{const m=tree.chat[k];return `<div><b>${pname(m.id)}:</b> ${esc(m.text)}</div>`}).join("");
+    $("#chat").scrollTop=1e6;
+  }
+  if(!S) return;
+  if(S.phase==="draw"&&S.order[S.i]!==myId){
+    const L=tree.live&&JSON.parse(tree.live);
+    paint($("#cv"),L&&L.turn===S.round*100+S.i?L.s:[]);
+  }
+  if(S.phase==="vote"){
+    S.order.forEach((_,i)=>{const g=(tree.gallery||{})["t"+i];paint($("#g"+i),g?JSON.parse(g).s:[])});
+    $("#vc").textContent="Проголосовали: "+Object.keys(S.votes||{}).length+" из "+S.order.length;
+  }
+}
+
+// ---------- рисование ----------
+function paint(cv,strokes){
+  if(!cv) return;
+  const x=cv.getContext("2d");x.clearRect(0,0,600,600);x.lineCap=x.lineJoin="round";
+  for(const s of strokes){
+    x.strokeStyle=s.c;x.lineWidth=s.w;x.beginPath();x.moveTo(s.p[0],s.p[1]);
+    for(let i=0;i<s.p.length;i+=2) x.lineTo(s.p[i],s.p[i+1]);
+    x.stroke();
+  }
+}
+let finishDrawing=()=>{};
+function setupDrawing(turn){
+  const cv=$("#cv");let cur=null,eraser=false,sent=false,last=0;
+  const flush=()=>{last=Date.now();if(!sent) net.put("live",JSON.stringify({turn,s:myStrokes}))};
+  const changed=()=>{
+    paint(cv,myStrokes);clearTimeout(liveT);
+    if(Date.now()-last>350) flush(); else liveT=setTimeout(flush,350);
+  };
+  const pos=e=>{const r=cv.getBoundingClientRect();return [Math.round((e.clientX-r.left)/r.width*600),Math.round((e.clientY-r.top)/r.height*600)]};
+  cv.onpointerdown=e=>{
+    if(cur||sent) return;
+    cv.setPointerCapture(e.pointerId);
+    cur={id:e.pointerId,c:eraser?"#ffffff":color,w:eraser?36:width,p:pos(e)};
+    myStrokes.push(cur);changed();
+  };
+  cv.onpointermove=e=>{if(cur&&e.pointerId===cur.id){cur.p.push(...pos(e));changed()}};
+  cv.onpointerup=cv.onpointercancel=()=>cur=null;
+  document.querySelectorAll(".col").forEach(b=>b.onclick=()=>{color=b.dataset.c;eraser=false;$("#er").classList.remove("on")});
+  document.querySelectorAll(".wd").forEach(b=>b.onclick=()=>{width=+b.dataset.w;eraser=false;$("#er").classList.remove("on")});
+  $("#er").onclick=()=>{eraser=!eraser;$("#er").classList.toggle("on",eraser)};
+  $("#undo").onclick=()=>{myStrokes.pop();changed()};
+  $("#clr").onclick=()=>{myStrokes.length=0;changed()};
+  finishDrawing=()=>{
+    if(sent) return;sent=true;clearTimeout(liveT);
+    action({type:"done",turn,s:JSON.stringify(myStrokes)});
+  };
+  $("#done").onclick=finishDrawing;
+}
+setInterval(()=>{
+  if(!S||S.phase!=="draw"||!$("#t")) return;
+  const left=Math.max(0,Math.ceil((endAt-Date.now())/1000));
+  $("#t").textContent="⏱ "+left;
+  if(!left&&S.order[S.i]===myId) finishDrawing();
+},250);
+menu();
+</script></body></html>
